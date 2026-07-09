@@ -1,0 +1,65 @@
+// =============================================================================
+// Prisma Schema — Intelligent TODO App
+// =============================================================================
+// Mirrors the existing SQLAlchemy models: User, Task, Subtask.
+// Uses SQLite for local development. Switch to PostgreSQL for production.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Telegram user profile — each user owns a set of tasks.
+model User {
+  id           Int      @id                          // Telegram user ID
+  username     String?
+  firstName    String?  @map("first_name")
+  languageCode String?  @map("language_code")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tasks Task[]
+
+  @@map("users")
+}
+
+/// A task with status (Kanban column), priority, optional due date,
+/// and recurring behaviour.
+model Task {
+  id                  String    @id @default(uuid())
+  userId              Int       @map("user_id")
+  title               String
+  description         String?
+  status              String    @default("TODO")       // TODO | IN_PROGRESS | DONE
+  priority            String    @default("MEDIUM")     // LOW | MEDIUM | HIGH
+  dueDate             DateTime? @map("due_date")
+  isRecurring         Boolean   @default(false) @map("is_recurring")
+  recurrenceInterval  String?   @map("recurrence_interval")
+  lastNotifiedAt      DateTime? @map("last_notified_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subtasks Subtask[]
+
+  @@index([userId, status])
+  @@index([userId, dueDate])
+  @@map("tasks")
+}
+
+/// A subtask within a parent task.
+model Subtask {
+  id          String   @id @default(uuid())
+  taskId      String   @map("task_id")
+  title       String
+  isCompleted Boolean  @default(false) @map("is_completed")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("subtasks")
+}
